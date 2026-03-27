@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Bottles — Sales Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg1:#070b1e;--bg2:#0e1638;--bg3:#101d4a;--bg4:#081230;--card:rgba(255,255,255,0.035);--cb:rgba(255,255,255,0.07);--ch:rgba(255,255,255,0.06);--ac:#3b82f6;--ac2:#06d6a0;--ac3:#fbbf24;--ac4:#f472b6;--ac5:#a78bfa;--red:#ef4444;--txt:#e2e8f0;--dim:#8899b4;--brt:#f8fafc;--ok:#10b981;--warn:#f59e0b}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'IBM Plex Sans Thai',sans-serif;background:linear-gradient(150deg,var(--bg1),var(--bg2) 30%,var(--bg3) 60%,var(--bg4));min-height:100vh;color:var(--txt);font-size:15px;line-height:1.65}
+.orb{position:fixed;border-radius:50%;filter:blur(140px);pointer-events:none;z-index:0}
+.oa{width:600px;height:600px;background:rgba(59,130,246,.06);top:-150px;right:-100px}
+.ob{width:450px;height:450px;background:rgba(6,214,160,.04);bottom:5%;left:-80px}
+.app{position:relative;z-index:1;max-width:1360px;margin:0 auto;padding:28px 20px 80px}
+.hdr{text-align:center;margin-bottom:32px}
+.hdr h1{font-size:2.4rem;font-weight:700;letter-spacing:-.5px;background:linear-gradient(135deg,#fff,#93c5fd 60%,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr .sub{color:var(--dim);font-size:1.1rem;margin-top:6px;font-weight:300}
+.badge{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.22);padding:8px 22px;border-radius:50px;font-size:.95rem;font-weight:500}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--ac);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.card{background:var(--card);border:1px solid var(--cb);border-radius:16px;padding:24px;backdrop-filter:blur(8px);transition:.2s}
+.card:hover{background:var(--ch)}
+.ct{font-size:1.05rem;font-weight:600;color:var(--dim);margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:0}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.kpi{text-align:center;padding:20px 16px}
+.kpi .v{font-size:2rem;font-weight:700;letter-spacing:-1px}
+.kpi .l{font-size:.85rem;color:var(--dim);margin-top:3px}
+.kpi .s{font-size:.82rem;margin-top:5px;font-weight:500}
+.cx{position:relative;height:340px}
+.tb{width:100%;border-collapse:collapse;font-size:.9rem}
+.tb th{text-align:left;padding:10px 12px;font-weight:600;color:var(--dim);border-bottom:1px solid var(--cb);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px}
+.tb td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.025)}
+.tb tr:hover td{background:rgba(255,255,255,.015)}
+.pill{display:inline-block;padding:3px 10px;border-radius:6px;font-size:.78rem;font-weight:500}
+.pg{background:rgba(16,185,129,.15);color:#6ee7b7}
+.pb{background:rgba(59,130,246,.15);color:#93c5fd}
+.pa{background:rgba(245,158,11,.15);color:#fcd34d}
+.pr{background:rgba(239,68,68,.15);color:#fca5a5}
+.prog-bg{width:100%;height:12px;border-radius:8px;background:rgba(255,255,255,.05);overflow:hidden}
+.prog-fill{height:100%;border-radius:8px;background:linear-gradient(90deg,#3b82f6,#06d6a0);box-shadow:0 0 16px rgba(59,130,246,.3);transition:width 1.2s}
+.sec-h{font-size:1.3rem;font-weight:700;margin:36px 0 16px;padding-left:14px;border-left:3px solid var(--ac);color:var(--brt)}
+.rec{padding:18px 20px;border-left:3px solid;margin-bottom:12px;border-radius:0 12px 12px 0;font-size:.92rem}
+.rec.ok{border-color:var(--ok);background:rgba(16,185,129,.05)}
+.rec.w{border-color:var(--warn);background:rgba(245,158,11,.05)}
+.rec.bad{border-color:var(--red);background:rgba(239,68,68,.05)}
+.rec b{display:block;font-weight:600;margin-bottom:4px;font-size:.95rem}
+.rec p{color:var(--dim);line-height:1.7}
+.up{color:#06d6a0}.down{color:#ef4444}.flat{color:#fbbf24}
+
+/* Upload zone */
+.upload-zone{border:2px dashed rgba(59,130,246,.3);border-radius:16px;padding:40px 30px;text-align:center;cursor:pointer;transition:.3s;margin-bottom:16px;position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:rgba(59,130,246,.7);background:rgba(59,130,246,.05)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-zone .icon{font-size:2.5rem;margin-bottom:10px}
+.upload-zone .title{font-size:1.1rem;font-weight:600;margin-bottom:4px}
+.upload-zone .desc{font-size:.88rem;color:var(--dim)}
+.upload-zone .status{margin-top:10px;font-size:.85rem;font-weight:500}
+.file-ok{color:#06d6a0}.file-none{color:var(--dim)}
+
+.btn-generate{display:block;width:100%;max-width:400px;margin:20px auto;padding:16px 32px;border:none;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;font-family:inherit;font-size:1.1rem;font-weight:600;cursor:pointer;transition:.3s;letter-spacing:.3px}
+.btn-generate:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(59,130,246,.35)}
+.btn-generate:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+#dashboard{display:none}
+.loading{text-align:center;padding:40px;color:var(--dim);font-size:1rem}
+</style>
+</head>
+<body>
+<div class="orb oa"></div><div class="orb ob"></div>
+<div class="app">
+
+<div class="hdr">
+  <h1>The Bottles — Dashboard</h1>
+  <div class="sub">ยอดขาย & การตลาด — อัปโหลดไฟล์เพื่ออัปเดต</div>
+  <div class="badge"><div class="dot"></div>เป้ารายเดือน ฿5,000,000</div>
+</div>
+
+<!-- Upload Section -->
+<div id="uploadSection">
+  <div class="g2">
+    <div class="upload-zone card" id="salesZone">
+      <input type="file" accept=".xlsx,.xls" id="salesFile" onchange="handleFile(this,'sales')">
+      <div class="icon">📊</div>
+      <div class="title">ไฟล์ยอดขาย (Sales)</div>
+      <div class="desc">เช่น Sales_2026_Fight.xlsx</div>
+      <div class="status file-none" id="salesStatus">ยังไม่ได้เลือกไฟล์</div>
+    </div>
+    <div class="upload-zone card" id="tdlZone">
+      <input type="file" accept=".xlsx,.xls" id="tdlFile" onchange="handleFile(this,'tdl')">
+      <div class="icon">📋</div>
+      <div class="title">ไฟล์ Marketing TDL (ไม่บังคับ)</div>
+      <div class="desc">เช่น TDL_The_Bottles.xlsx</div>
+      <div class="status file-none" id="tdlStatus">ยังไม่ได้เลือกไฟล์</div>
+    </div>
+  </div>
+  <button class="btn-generate" id="btnGo" disabled onclick="generate()">📈 สร้าง Dashboard</button>
+</div>
+
+<!-- Dashboard Content -->
+<div id="dashboard"></div>
+
+</div>
+
+<script>
+const TARGET=5000000;
+const MONTH_MAP={JAN:'ม.ค.',FEB:'ก.พ.',MAR:'มี.ค.',APR:'เม.ย.',MAY:'พ.ค.',JUN:'มิ.ย.',JUL:'ก.ค.',AUG:'ส.ค.',SEP:'ก.ย.',OCT:'ต.ค.',NOV:'พ.ย.',DEC:'ธ.ค.'};
+const MONTH_ORDER=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const COLORS=['rgba(59,130,246,.7)','rgba(6,214,160,.7)','rgba(251,191,36,.7)','rgba(244,114,182,.7)','rgba(167,139,250,.7)','rgba(20,184,166,.7)','rgba(249,115,22,.7)','rgba(236,72,153,.7)','rgba(34,197,94,.7)','rgba(168,85,247,.7)','rgba(234,179,8,.7)','rgba(99,102,241,.7)'];
+let salesWB=null, tdlWB=null;
+
+function handleFile(input,type){
+  const file=input.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+    if(type==='sales'){salesWB=wb;document.getElementById('salesStatus').textContent='✅ '+file.name;document.getElementById('salesStatus').className='status file-ok';}
+    else{tdlWB=wb;document.getElementById('tdlStatus').textContent='✅ '+file.name;document.getElementById('tdlStatus').className='status file-ok';}
+    document.getElementById('btnGo').disabled=!salesWB;
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function findSalesSheets(wb){
+  const months={};
+  const names=wb.SheetNames;
+  for(const key of MONTH_ORDER){
+    // prefer "Copy of X" then raw sheet
+    let found=names.find(n=>n.toLowerCase()==='copy of '+key.toLowerCase());
+    if(!found) found=names.find(n=>n.toUpperCase()===key);
+    if(found){
+      const raw=XLSX.utils.sheet_to_json(wb.Sheets[found],{header:1,defval:null,raw:false});
+      if(raw.length>5) months[key]=found;
+    }
+  }
+  return months;
+}
+
+function parseSalesSheet(wb,sheetName){
+  const ws=wb.Sheets[sheetName];
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:false});
+  // Find header row: look for row containing "Invoice" or "Total"
+  let hdrIdx=0;
+  for(let i=0;i<Math.min(5,rows.length);i++){
+    const r=rows[i];
+    if(r&&r.some(c=>String(c).trim()==='Invoice'||String(c).trim()==='Total')){hdrIdx=i;break;}
+  }
+  const hdr=rows[hdrIdx].map(h=>String(h||'').trim());
+  const data=[];
+  for(let i=hdrIdx+1;i<rows.length;i++){
+    const r=rows[i];
+    if(!r)continue;
+    const obj={};
+    hdr.forEach((h,j)=>{obj[h]=r[j]??null;});
+    if(!obj.Invoice)continue;
+    const total=parseFloat(String(obj.Total).replace(/,/g,''));
+    if(isNaN(total))continue;
+    obj._total=total;
+    obj._com=parseFloat(String(obj.Com||0).replace(/,/g,''))||0;
+    obj._channel=String(obj.Channel||'').trim();
+    obj._delivery=String(obj.Delivery||'').trim();
+    obj._payment=String(obj.Payment||'').trim();
+    obj._sales=String(obj.Sales||'').trim();
+    obj._staff=String(obj.Staff||'').trim();
+    // parse date
+    let d=obj.Date;
+    if(d instanceof Date){obj._date=d;}
+    else if(typeof d==='number'){obj._date=new Date((d-25569)*86400000);}
+    else if(typeof d==='string'&&d){obj._date=new Date(d);}
+    else{obj._date=null;}
+    if(obj._date&&isNaN(obj._date.getTime()))obj._date=null;
+    if(!obj._date)continue;
+    data.push(obj);
+  }
+  return data;
+}
+
+function parseGrabSheet(wb,monthKey){
+  const gName=wb.SheetNames.find(n=>n.toLowerCase().includes('grab')&&n.toLowerCase().includes(monthKey.toLowerCase()));
+  if(!gName)return 0;
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[gName],{header:1,defval:null});
+  let total=0;
+  // find Cost column (usually col index 4)
+  for(const r of rows){
+    if(!r||!Array.isArray(r))continue;
+    for(const c of r){
+      if(typeof c==='number'&&c>0&&c<100000)total+=c;
+    }
+  }
+  // Actually let's be smarter — find the "Cost" header
+  let costIdx=-1;
+  for(let i=0;i<Math.min(3,rows.length);i++){
+    if(!rows[i])continue;
+    const idx=rows[i].findIndex(c=>String(c).toLowerCase().includes('cost'));
+    if(idx>=0){costIdx=idx;break;}
+  }
+  if(costIdx<0)costIdx=4; // fallback
+  total=0;
+  for(let i=1;i<rows.length;i++){
+    if(!rows[i])continue;
+    const v=parseFloat(rows[i][costIdx]);
+    if(!isNaN(v)&&v>0)total+=v;
+  }
+  return total;
+}
+
+function parseTDL(wb){
+  if(!wb)return null;
+  const result={};
+  for(const cat of['Broadcast','Website','Video','Other']){
+    const sn=wb.SheetNames.find(n=>n.toLowerCase()===cat.toLowerCase());
+    if(!sn){result[cat]={completed:0,progress:0,pending:0};continue;}
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});
+    let c=0,p=0,pe=0;
+    for(const r of rows){
+      if(!r)continue;
+      for(const cell of r){
+        const s=String(cell||'').trim().toLowerCase();
+        if(s==='completed'||s==='complete')c++;
+        else if(s==='in progress')p++;
+        else if(s==='pending')pe++;
+      }
+    }
+    // subtract header mentions (Status column header)
+    result[cat]={completed:Math.max(0,c-1),progress:Math.max(0,p-1),pending:Math.max(0,pe-1)};
+  }
+  return result;
+}
+
+function groupBy(data,keyFn){
+  const m={};
+  for(const d of data){
+    const k=keyFn(d);
+    if(!k)continue;
+    if(!m[k])m[k]={revenue:0,orders:0,com:0};
+    m[k].revenue+=d._total;
+    m[k].orders++;
+    m[k].com+=d._com;
+  }
+  return m;
+}
+
+function fmt(n){if(n>=1e6)return'฿'+(n/1e6).toFixed(2)+'M';if(n>=1e3)return'฿'+(n/1e3).toFixed(0)+'K';return'฿'+Math.round(n);}
+function fmtFull(n){return'฿'+Math.round(n).toLocaleString();}
+function pct(n,d){return d?((n/d)*100).toFixed(1)+'%':'0%';}
+
+let charts=[];
+function destroyCharts(){charts.forEach(c=>c.destroy());charts=[];}
+
+function generate(){
+  destroyCharts();
+  const salesSheets=findSalesSheets(salesWB);
+  const monthKeys=MONTH_ORDER.filter(k=>salesSheets[k]);
+  if(monthKeys.length===0){alert('ไม่พบ Sheet ข้อมูลยอดขายในไฟล์ (ต้องมี Sheet ชื่อ JAN, FEB, MAR... หรือ Copy of JAN ฯลฯ)');return;}
+
+  // Parse all months
+  const allMonths={};
+  let grandTotal=0,grandOrders=0,grandCom=0,grandGrab=0;
+  for(const key of monthKeys){
+    const data=parseSalesSheet(salesWB,salesSheets[key]);
+    const total=data.reduce((s,d)=>s+d._total,0);
+    const com=data.reduce((s,d)=>s+d._com,0);
+    const grab=parseGrabSheet(salesWB,key);
+    const channels=groupBy(data,d=>d._channel);
+    const delivery=groupBy(data,d=>d._delivery);
+    const staff=groupBy(data,d=>d._sales);
+    allMonths[key]={data,total,orders:data.length,avg:data.length?total/data.length:0,com,grab,channels,delivery,staff};
+    grandTotal+=total;grandOrders+=data.length;grandCom+=com;grandGrab+=grab;
+  }
+
+  // Parse TDL
+  const tdl=parseTDL(tdlWB);
+
+  // Unique staff across all months
+  const allStaff=new Set();
+  monthKeys.forEach(k=>Object.keys(allMonths[k].staff).forEach(s=>{if(s)allStaff.add(s);}));
+  const staffList=[...allStaff].sort((a,b)=>{
+    const ta=monthKeys.reduce((s,k)=>(allMonths[k].staff[a]?.revenue||0)+s,0);
+    const tb=monthKeys.reduce((s,k)=>(allMonths[k].staff[b]?.revenue||0)+s,0);
+    return tb-ta;
+  }).filter(s=>s&&s!=='13'&&s!=='49');
+
+  // All channel names
+  const allChannels=new Set();
+  monthKeys.forEach(k=>Object.keys(allMonths[k].channels).forEach(c=>{if(c)allChannels.add(c);}));
+  const channelList=[...allChannels].sort((a,b)=>{
+    const ta=monthKeys.reduce((s,k)=>(allMonths[k].channels[a]?.revenue||0)+s,0);
+    const tb=monthKeys.reduce((s,k)=>(allMonths[k].channels[b]?.revenue||0)+s,0);
+    return tb-ta;
+  });
+
+  const allDlv=new Set();
+  monthKeys.forEach(k=>Object.keys(allMonths[k].delivery).forEach(d=>{if(d)allDlv.add(d);}));
+  const dlvList=[...allDlv].sort((a,b)=>{
+    const ta=monthKeys.reduce((s,k)=>(allMonths[k].delivery[a]?.revenue||0)+s,0);
+    const tb=monthKeys.reduce((s,k)=>(allMonths[k].delivery[b]?.revenue||0)+s,0);
+    return tb-ta;
+  });
+
+  const labels=monthKeys.map(k=>MONTH_MAP[k]||k);
+  const nM=monthKeys.length;
+  const totalTarget=TARGET*nM;
+
+  // Build HTML
+  let html='';
+
+  // -- Monthly KPI cards --
+  html+=`<div class="sec-h">📊 ภาพรวมทั้ง ${nM} เดือน</div>`;
+  html+=`<div class="g${Math.min(nM,4)}" style="grid-template-columns:repeat(${Math.min(nM,4)},1fr)">`;
+  monthKeys.forEach((k,i)=>{
+    const m=allMonths[k];
+    const p=(m.total/TARGET*100).toFixed(1);
+    html+=`<div class="card kpi">
+      <div class="l" style="margin-bottom:8px;font-weight:600;font-size:.95rem">🗓 ${MONTH_MAP[k]||k}</div>
+      <div class="v" style="color:${COLORS[i%COLORS.length].replace(',.7',',1')}">${fmt(m.total)}</div>
+      <div class="l">${m.orders} ออเดอร์ · เฉลี่ย ${fmt(m.avg)}</div>
+      <div class="s" style="color:${p>=80?'var(--ok)':p>=60?'var(--warn)':'var(--red)'}">${p}% ของเป้า</div>
+      <div style="margin-top:10px"><div class="prog-bg"><div class="prog-fill" style="width:${Math.min(p,100)}%"></div></div></div>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // -- Grand totals --
+  html+=`<div class="card" style="margin-bottom:20px"><div class="g4">
+    <div class="kpi"><div class="v" style="color:var(--brt);font-size:2.2rem">${fmt(grandTotal)}</div><div class="l">ยอดขายรวม</div><div class="s" style="color:${grandTotal/totalTarget>=0.8?'var(--ok)':'var(--red)'}">${pct(grandTotal,totalTarget)} ของเป้า ${fmt(totalTarget)}</div></div>
+    <div class="kpi"><div class="v" style="color:#06d6a0">${grandOrders.toLocaleString()}</div><div class="l">ออเดอร์ทั้งหมด</div><div class="s" style="color:var(--dim)">เฉลี่ย ${(grandOrders/(nM*31)).toFixed(1)}/วัน</div></div>
+    <div class="kpi"><div class="v" style="color:#fbbf24">${fmt(grandOrders?grandTotal/grandOrders:0)}</div><div class="l">เฉลี่ย/ออเดอร์</div><div class="s ${nM>1&&allMonths[monthKeys[nM-1]].avg>allMonths[monthKeys[0]].avg?'up':'down'}">${nM>1?(allMonths[monthKeys[nM-1]].avg>allMonths[monthKeys[0]].avg?'↑ เพิ่มขึ้น':'↓ ลดลง'):'—'}</div></div>
+    <div class="kpi"><div class="v" style="color:#a78bfa">${fmt(grandCom)}</div><div class="l">คอมมิชชั่นรวม</div><div class="s" style="color:var(--dim)">Grab ${fmt(grandGrab)}</div></div>
+  </div></div>`;
+
+  // -- Charts --
+  html+=`<div class="g2">
+    <div class="card"><div class="ct">📈 ยอดขาย & Avg/Order รายเดือน</div><div class="cx"><canvas id="c_trend"></canvas></div></div>
+    <div class="card"><div class="ct">🧑‍💼 พนักงาน — เปรียบเทียบ</div><div class="cx"><canvas id="c_staff"></canvas></div></div>
+  </div>
+  <div class="g2">
+    <div class="card"><div class="ct">📱 ช่องทางขาย</div><div class="cx"><canvas id="c_channel"></canvas></div></div>
+    <div class="card"><div class="ct">🚚 วิธีจัดส่ง</div><div class="cx"><canvas id="c_delivery"></canvas></div></div>
+  </div>`;
+
+  // -- Staff table --
+  html+=`<div class="card" style="margin-bottom:20px"><div class="ct">👥 ตารางผลงานพนักงาน</div><table class="tb"><tr><th>ชื่อ</th>`;
+  monthKeys.forEach(k=>{html+=`<th>${MONTH_MAP[k]}</th>`;});
+  html+=`<th>รวม</th><th>แนวโน้ม</th><th>Avg</th></tr>`;
+  staffList.forEach(name=>{
+    const vals=monthKeys.map(k=>allMonths[k].staff[name]?.revenue||0);
+    const totalS=vals.reduce((a,b)=>a+b,0);
+    const totalO=monthKeys.reduce((s,k)=>(allMonths[k].staff[name]?.orders||0)+s,0);
+    const trend=vals.length>1?(vals[vals.length-1]>vals[0]*1.05?'up':vals[vals.length-1]<vals[0]*0.95?'down':'flat'):'flat';
+    const trendText=trend==='up'?'↑ โตขึ้น':trend==='down'?'↓ ลดลง':'→ นิ่ง';
+    const lastZero=vals.length>1&&vals[vals.length-1]===0;
+    html+=`<tr><td style="font-weight:600">${name}</td>`;
+    vals.forEach(v=>{html+=`<td>${v>0?fmt(v)+'<br><span style="color:var(--dim);font-size:.78rem">'+monthKeys.reduce((s,k)=>allMonths[k].staff[name]?.orders||0?s:s,0)+' </span>':'—'}</td>`;});
+    html+=`<td style="font-weight:700;color:#fbbf24">${fmt(totalS)}</td>`;
+    html+=`<td class="${lastZero?'down':trend}" style="font-weight:700">${lastZero?'⚠ หายไป':trendText}</td>`;
+    html+=`<td>${totalO>0?fmt(totalS/totalO):'—'}</td></tr>`;
+  });
+  html+=`</table></div>`;
+
+  // -- Marketing vs Sales --
+  if(tdl){
+    html+=`<div class="sec-h">🔗 เปรียบเทียบ Marketing กับยอดขาย</div>`;
+    html+=`<div class="card" style="margin-bottom:16px"><div class="ct">📋 สถานะงาน Marketing</div>
+    <div class="g2" style="margin-bottom:0">
+      <div><div class="cx" style="height:280px"><canvas id="c_tdl"></canvas></div></div>
+      <div><table class="tb"><tr><th>หมวด</th><th>เสร็จ</th><th>ทำอยู่</th><th>รอ</th><th>สำเร็จ</th></tr>`;
+    for(const cat of['Broadcast','Website','Video','Other']){
+      const t=tdl[cat];if(!t)continue;
+      const total=t.completed+t.progress+t.pending;
+      const pctDone=total>0?Math.round(t.completed/total*100):0;
+      const cls=pctDone>=70?'pg':pctDone>=50?'pa':'pr';
+      html+=`<tr><td style="font-weight:600">${cat}</td><td style="color:#06d6a0">${t.completed}</td><td style="color:#fbbf24">${t.progress}</td><td style="color:#ef4444">${t.pending}</td><td><span class="pill ${cls}">${pctDone}%</span></td></tr>`;
+    }
+    html+=`</table></div></div></div>`;
+
+    // Channel vs Marketing table
+    html+=`<div class="card" style="margin-bottom:16px"><div class="ct">⚡ ช่องทาง Marketing เทียบยอดขายจริง</div>
+    <table class="tb"><tr><th>ช่องทาง</th><th>งาน Marketing</th><th>ยอดขายรวม</th><th>%</th><th>แนวโน้ม</th></tr>`;
+    channelList.forEach(ch=>{
+      const totalCh=monthKeys.reduce((s,k)=>(allMonths[k].channels[ch]?.revenue||0)+s,0);
+      const first=allMonths[monthKeys[0]]?.channels[ch]?.revenue||0;
+      const last=allMonths[monthKeys[nM-1]]?.channels[ch]?.revenue||0;
+      const chg=first>0?((last-first)/first*100).toFixed(0):'N/A';
+      const trendCls=last>first*1.05?'up':last<first*0.95?'down':'flat';
+      let mktStatus='<span style="color:var(--dim)">—</span>';
+      const chLow=ch.toLowerCase();
+      if(chLow.includes('line oa')&&!chLow.includes('sp'))mktStatus=`<span class="pill pg">Broadcast ${tdl.Broadcast?Math.round(tdl.Broadcast.completed/(tdl.Broadcast.completed+tdl.Broadcast.progress+tdl.Broadcast.pending)*100):0}%</span>`;
+      else if(chLow.includes('website'))mktStatus=`<span class="pill pa">Banner/Email ${tdl.Website?Math.round(tdl.Website.completed/(tdl.Website.completed+tdl.Website.progress+tdl.Website.pending)*100):0}%</span>`;
+      html+=`<tr><td style="font-weight:600">${ch}</td><td>${mktStatus}</td><td style="font-weight:700">${fmt(totalCh)}</td><td>${pct(totalCh,grandTotal)}</td><td class="${trendCls}" style="font-size:.85rem">${fmt(first)}→${fmt(last)} ${chg!=='N/A'?(chg>0?'↑':'↓')+Math.abs(chg)+'%':''}</td></tr>`;
+    });
+    html+=`</table></div>`;
+  }
+
+  // -- Recommendations (auto-generated) --
+  html+=`<div class="sec-h">🎯 คำแนะนำ — ควรทำอะไรต่อ</div>`;
+
+  // 1. Target gap
+  const gapPct=((grandTotal/totalTarget)*100).toFixed(1);
+  if(gapPct<80){
+    const dailyNeeded=TARGET/31;
+    const dailyActual=monthKeys.length>0?allMonths[monthKeys[monthKeys.length-1]].total/31:0;
+    html+=`<div class="rec bad"><b>🔴 ยอดขาดเป้า ${(100-gapPct).toFixed(0)}% — ต้องเพิ่มออเดอร์</b><p>ทำได้ ${fmt(grandTotal)} จากเป้า ${fmt(totalTarget)} เฉลี่ยเดือนล่าสุดทำวันละ ${fmt(dailyActual)} แต่ต้องทำ ${fmt(dailyNeeded)}/วัน ${nM>1?'Avg/Order เพิ่มจาก '+fmt(allMonths[monthKeys[0]].avg)+'→'+fmt(allMonths[monthKeys[nM-1]].avg)+' (ดี) แต่ออเดอร์ลด — ต้องเน้นเพิ่ม Traffic':''}</p></div>`;
+  }
+
+  // 2. Line OA trend
+  if(nM>1){
+    const lineOA_first=allMonths[monthKeys[0]]?.channels['Line OA']?.revenue||0;
+    const lineOA_last=allMonths[monthKeys[nM-1]]?.channels['Line OA']?.revenue||0;
+    if(lineOA_last<lineOA_first*0.85){
+      html+=`<div class="rec bad"><b>🔴 Line OA ยอดตก ${Math.round((1-lineOA_last/lineOA_first)*100)}% ${tdl?' ทั้งที่ Broadcast ทำดีแล้ว':''}</b><p>จาก ${fmt(lineOA_first)} เหลือ ${fmt(lineOA_last)} — Content อาจไม่กระตุ้นซื้อ ควรทดลอง Flash Sale / โค้ดเฉพาะ Line OA / Personalized Message</p></div>`;
+    }
+
+    // Line OA SP growth
+    const sp_first=allMonths[monthKeys[0]]?.channels['Line OA SP']?.revenue||0;
+    const sp_last=allMonths[monthKeys[nM-1]]?.channels['Line OA SP']?.revenue||0;
+    if(sp_last>sp_first*2&&sp_first>0){
+      html+=`<div class="rec w"><b>🟡 Line OA SP โต +${Math.round((sp_last/sp_first-1)*100)}% — ช่องทางดาวรุ่ง</b><p>จาก ${fmt(sp_first)} เพิ่มเป็น ${fmt(sp_last)} ควรวิเคราะห์ว่าใครทำเก่งแล้วสร้าง Template Message ให้ทุกคนใช้</p></div>`;
+    }
+  }
+
+  // 3. TDL recommendations
+  if(tdl){
+    if(tdl.Video&&tdl.Video.completed<=1){
+      html+=`<div class="rec w"><b>🟡 Video Content เสร็จแค่ ${tdl.Video.completed}/${tdl.Video.completed+tdl.Video.progress+tdl.Video.pending}</b><p>TikTok/IG Reels เป็นช่องทาง Reach ใหม่ที่ยังไม่ได้ใช้ ควรเร่งทำ Video ก่อนเทศกาลถัดไป</p></div>`;
+    }
+    if(tdl.Website&&tdl.Website.progress>=3){
+      html+=`<div class="rec w"><b>🟡 Website มีงานค้าง ${tdl.Website.progress+tdl.Website.pending} ชิ้น (Banner/Email)</b><p>Website มี Avg/Order สูงสุด — ถ้า Push กลับมาจะเพิ่มยอดได้</p></div>`;
+    }
+    if(tdl.Other&&tdl.Other.pending>=3){
+      html+=`<div class="rec w"><b>🟡 งาน Other ค้าง ${tdl.Other.pending} ชิ้น</b><p>จัดลำดับ: Update Price List → ใส่ Link Line ใน IG → ถุงกระดาษ → Sticker Line</p></div>`;
+    }
+  }
+
+  // 4. Staff insights
+  if(nM>1){
+    staffList.forEach(name=>{
+      const vals=monthKeys.map(k=>allMonths[k].staff[name]?.revenue||0);
+      if(vals[vals.length-1]===0&&vals[0]>50000){
+        html+=`<div class="rec ok"><b>🟢 ${name} หายไปตั้งแต่เดือนที่แล้ว</b><p>เคยทำ ${fmt(vals[0])} ถ้ากลับมาจะเพิ่มยอดได้อีก</p></div>`;
+      }
+      if(vals[vals.length-1]>vals[0]*1.2&&vals[0]>100000){
+        html+=`<div class="rec ok"><b>🟢 ${name} ยอดโต +${Math.round((vals[vals.length-1]/vals[0]-1)*100)}%</b><p>จาก ${fmt(vals[0])} เป็น ${fmt(vals[vals.length-1])} — ผลงานดีขึ้นต่อเนื่อง</p></div>`;
+      }
+    });
+
+    // Avg/Order growth
+    if(allMonths[monthKeys[nM-1]].avg>allMonths[monthKeys[0]].avg*1.1){
+      html+=`<div class="rec ok"><b>🟢 Avg/Order เพิ่ม +${Math.round((allMonths[monthKeys[nM-1]].avg/allMonths[monthKeys[0]].avg-1)*100)}%</b><p>จาก ${fmt(allMonths[monthKeys[0]].avg)} เป็น ${fmt(allMonths[monthKeys[nM-1]].avg)} — ทีมขาย Upsell ได้ดีขึ้น</p></div>`;
+    }
+
+    // Inter growth
+    const inter_f=allMonths[monthKeys[0]]?.delivery['Inter']?.revenue||0;
+    const inter_l=allMonths[monthKeys[nM-1]]?.delivery['Inter']?.revenue||0;
+    if(inter_l>inter_f*1.2&&inter_f>100000){
+      html+=`<div class="rec ok"><b>🟢 Inter (ต่างจังหวัด) โต +${Math.round((inter_l/inter_f-1)*100)}%</b><p>จาก ${fmt(inter_f)} เป็น ${fmt(inter_l)} — ลง Facebook Ads กำหนดพื้นที่เป้าหมายจะเพิ่ม Reach ได้อีก</p></div>`;
+    }
+  }
+
+  // Render
+  const el=document.getElementById('dashboard');
+  el.innerHTML=html;
+  el.style.display='block';
+
+  // Create charts
+  Chart.defaults.color='#8899b4';
+  Chart.defaults.font.family="'IBM Plex Sans Thai',sans-serif";
+  Chart.defaults.font.size=13;
+
+  charts.push(new Chart(document.getElementById('c_trend'),{type:'bar',data:{labels,datasets:[
+    {label:'ยอดขาย',data:monthKeys.map(k=>allMonths[k].total),backgroundColor:monthKeys.map((_,i)=>COLORS[i%COLORS.length]),borderRadius:8,borderSkipped:false,yAxisID:'y'},
+    {label:'ออเดอร์',data:monthKeys.map(k=>allMonths[k].orders),type:'line',borderColor:'#f472b6',pointBackgroundColor:'#f472b6',pointRadius:6,yAxisID:'y1',tension:.3},
+    {label:'Avg/Order',data:monthKeys.map(k=>Math.round(allMonths[k].avg)),type:'line',borderColor:'#a78bfa',pointBackgroundColor:'#a78bfa',pointRadius:6,yAxisID:'y1',tension:.3,borderDash:[5,5]}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{callback:v=>'฿'+(v/1e6).toFixed(1)+'M'}},y1:{position:'right',grid:{display:false}},x:{grid:{display:false}}}}}));
+
+  charts.push(new Chart(document.getElementById('c_staff'),{type:'bar',data:{labels:staffList.slice(0,6),datasets:monthKeys.map((k,i)=>({label:MONTH_MAP[k],data:staffList.slice(0,6).map(s=>allMonths[k].staff[s]?.revenue||0),backgroundColor:COLORS[i%COLORS.length],borderRadius:4}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{callback:v=>'฿'+(v/1e3).toFixed(0)+'K'}},x:{grid:{display:false}}}}}));
+
+  charts.push(new Chart(document.getElementById('c_channel'),{type:'bar',data:{labels:channelList.slice(0,7),datasets:monthKeys.map((k,i)=>({label:MONTH_MAP[k],data:channelList.slice(0,7).map(c=>allMonths[k].channels[c]?.revenue||0),backgroundColor:COLORS[i%COLORS.length],borderRadius:3}))},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{callback:v=>'฿'+(v/1e3).toFixed(0)+'K'}},y:{grid:{display:false}}}}}));
+
+  charts.push(new Chart(document.getElementById('c_delivery'),{type:'bar',data:{labels:dlvList,datasets:monthKeys.map((k,i)=>({label:MONTH_MAP[k],data:dlvList.map(d=>allMonths[k].delivery[d]?.revenue||0),backgroundColor:COLORS[i%COLORS.length],borderRadius:4}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{callback:v=>'฿'+(v/1e3).toFixed(0)+'K'}},x:{grid:{display:false}}}}}));
+
+  if(tdl&&document.getElementById('c_tdl')){
+    const cats=['Broadcast','Website','Video','Other'];
+    charts.push(new Chart(document.getElementById('c_tdl'),{type:'bar',data:{labels:cats,datasets:[
+      {label:'Completed',data:cats.map(c=>tdl[c]?.completed||0),backgroundColor:'rgba(16,185,129,.75)',borderRadius:4},
+      {label:'In Progress',data:cats.map(c=>tdl[c]?.progress||0),backgroundColor:'rgba(251,191,36,.75)',borderRadius:4},
+      {label:'Pending',data:cats.map(c=>tdl[c]?.pending||0),backgroundColor:'rgba(239,68,68,.6)',borderRadius:4}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:'rgba(255,255,255,.04)'},ticks:{stepSize:5}}}}}));
+  }
+
+  // Scroll to dashboard
+  el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// Drag & drop
+['salesZone','tdlZone'].forEach(id=>{
+  const z=document.getElementById(id);
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag');});
+  z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag');const f=e.dataTransfer.files[0];if(f){const inp=z.querySelector('input');const dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;handleFile(inp,id==='salesZone'?'sales':'tdl');}});
+});
+</script>
+</body>
+</html>
